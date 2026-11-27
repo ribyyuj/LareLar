@@ -30,6 +30,7 @@ import androidx.compose.ui.unit.sp
 fun TelaTarefas(
     tarefas: List<Tarefa>,
     onVoltar: () -> Unit,
+    onCadastrar: () -> Unit,
     onConcluir: (Int, Boolean) -> Unit
 ) {
 
@@ -178,6 +179,21 @@ fun TelaTarefas(
         }
 
         Spacer(modifier = Modifier.height(12.dp))
+
+        Button(
+            onClick = onCadastrar,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Verde
+            ),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Text("Nova tarefa")
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
 
         Button(
             onClick = onVoltar,
