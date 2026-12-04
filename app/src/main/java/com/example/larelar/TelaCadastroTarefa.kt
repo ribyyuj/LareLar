@@ -1,4 +1,3 @@
-
 package com.example.larelar
 
 import androidx.compose.foundation.layout.*
@@ -10,6 +9,7 @@ import androidx.compose.ui.unit.sp
 
 @Composable
 fun TelaCadastroTarefa(
+    salvando: Boolean,
     onSalvar: (String, String) -> Unit,
     onVoltar: () -> Unit
 ) {
@@ -23,7 +23,6 @@ fun TelaCadastroTarefa(
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(15.dp)
     ) {
-
         Text(
             text = "Nova tarefa",
             fontSize = 26.sp,
@@ -34,14 +33,18 @@ fun TelaCadastroTarefa(
             value = nome,
             onValueChange = { nome = it },
             label = { Text("Nome da tarefa") },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !salvando,
+            singleLine = true
         )
 
         OutlinedTextField(
             value = responsavel,
             onValueChange = { responsavel = it },
             label = { Text("Responsável") },
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !salvando,
+            singleLine = true
         )
 
         if (mensagem.isNotEmpty()) {
@@ -53,20 +56,31 @@ fun TelaCadastroTarefa(
                 if (nome.isBlank() || responsavel.isBlank()) {
                     mensagem = "Preencha todos os campos."
                 } else {
+                    mensagem = ""
                     onSalvar(nome.trim(), responsavel.trim())
                 }
             },
             modifier = Modifier.fillMaxWidth(),
-            colors = ButtonDefaults.buttonColors(
-                containerColor = Verde
-            )
+            enabled = !salvando,
+            colors = ButtonDefaults.buttonColors(containerColor = Verde)
         ) {
-            Text("Salvar tarefa")
+            if (salvando) {
+                CircularProgressIndicator(
+                    modifier = Modifier.size(20.dp),
+                    color = Branco,
+                    strokeWidth = 2.dp
+                )
+                Spacer(modifier = Modifier.width(8.dp))
+                Text("Salvando...")
+            } else {
+                Text("Salvar tarefa")
+            }
         }
 
         OutlinedButton(
             onClick = onVoltar,
-            modifier = Modifier.fillMaxWidth()
+            modifier = Modifier.fillMaxWidth(),
+            enabled = !salvando
         ) {
             Text("Voltar")
         }

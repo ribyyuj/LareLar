@@ -13,11 +13,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.clickable
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Checkbox
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
@@ -29,9 +31,13 @@ import androidx.compose.ui.unit.sp
 @Composable
 fun TelaTarefas(
     tarefas: List<Tarefa>,
+    carregando: Boolean,
+    tarefasAtualizando: List<Int>,
     onVoltar: () -> Unit,
     onCadastrar: () -> Unit,
-    onConcluir: (Int, Boolean) -> Unit
+    onConcluir: (Int, Boolean) -> Unit,
+    onAbrirDetalhes: (Tarefa) -> Unit,
+    onAbrirPerfil: () -> Unit
 ) {
 
     val pendentes = tarefas.count { !it.concluida }
@@ -118,60 +124,118 @@ fun TelaTarefas(
 
         Spacer(modifier = Modifier.height(16.dp))
 
-        LazyColumn(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(10.dp)
-        ) {
+        if (carregando) {
 
-            itemsIndexed(tarefas) { indice, tarefa ->
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                CircularProgressIndicator(color = Verde)
 
-                Card(
-                    modifier = Modifier.fillMaxWidth(),
-                    colors = CardDefaults.cardColors(
-                        containerColor = Branco
-                    ),
-                    shape = RoundedCornerShape(14.dp)
-                ) {
+                Spacer(modifier = Modifier.height(8.dp))
 
-                    Row(
+                Text("Carregando tarefas...", color = Marrom)
+            }
+
+        } else if (tarefas.isEmpty()) {
+
+            Column(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxWidth(),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center
+            ) {
+                Text(
+                    text = "Nenhuma tarefa cadastrada.",
+                    fontSize = 16.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Marrom
+                )
+
+                Text(
+                    text = "Toque em Nova tarefa para começar.",
+                    fontSize = 14.sp,
+                    color = Marrom
+                )
+            }
+
+        } else {
+
+            LazyColumn(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(10.dp)
+            ) {
+
+                itemsIndexed(tarefas) { indice, tarefa ->
+
+                    Card(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(10.dp),
-                        verticalAlignment = Alignment.CenterVertically
+                            .clickable {
+                                onAbrirDetalhes(tarefa)
+                            },
+                        colors = CardDefaults.cardColors(
+                            containerColor = Branco
+                        ),
+                        shape = RoundedCornerShape(14.dp)
                     ) {
 
-                        Checkbox(
-                            checked = tarefa.concluida,
-                            onCheckedChange = { marcada ->
-                                onConcluir(indice, marcada)
-                            }
-                        )
-
-                        Column(
+                        Row(
                             modifier = Modifier
-                                .weight(1f)
-                                .padding(start = 6.dp)
+                                .fillMaxWidth()
+                                .padding(10.dp),
+                            verticalAlignment = Alignment.CenterVertically
                         ) {
 
-                            Text(
-                                text = tarefa.nome,
-                                fontSize = 16.sp,
-                                fontWeight = FontWeight.Bold,
-                                color = Marrom
+                            Checkbox(
+                                checked = tarefa.concluida,
+                                enabled = tarefa.id !in tarefasAtualizando,
+                                onCheckedChange = { marcada ->
+                                    onConcluir(indice, marcada)
+                                }
                             )
 
-                            Text(
-                                text = "Responsável: ${tarefa.responsavel}",
-                                fontSize = 14.sp,
-                                color = Marrom
-                            )
+                            Column(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .padding(start = 6.dp)
+                            ) {
 
-                            Text(
-                                text = if (tarefa.concluida)
-                                    "Concluída" else "Pendente",
-                                fontSize = 13.sp,
-                                color = Verde
-                            )
+                                Text(
+                                    text = tarefa.nome,
+                                    fontSize = 16.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = Marrom
+                                )
+
+                                Text(
+                                    text = "Responsável: ${tarefa.responsavel}",
+                                    fontSize = 14.sp,
+                                    color = Marrom
+                                )
+
+                                Text(
+                                    text = if (tarefa.concluida) {
+                                        "Concluída"
+                                    } else {
+                                        "Pendente"
+                                    },
+                                    fontSize = 13.sp,
+                                    color = Verde
+                                )
+
+                                if (tarefa.id in tarefasAtualizando) {
+                                    Text(
+                                        "Atualizando...",
+                                        fontSize = 12.sp,
+                                        color = Verde
+                                    )
+                                }
+                            }
                         }
                     }
                 }
@@ -191,6 +255,21 @@ fun TelaTarefas(
             shape = RoundedCornerShape(12.dp)
         ) {
             Text("Nova tarefa")
+        }
+
+        Spacer(modifier = Modifier.height(8.dp))
+
+        Button(
+            onClick = onAbrirPerfil,
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(50.dp),
+            colors = ButtonDefaults.buttonColors(
+                containerColor = Verde
+            ),
+            shape = RoundedCornerShape(12.dp)
+        ) {
+            Text("Meu Perfil")
         }
 
         Spacer(modifier = Modifier.height(8.dp))

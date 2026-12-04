@@ -10,8 +10,11 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableStateListOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.navigation.compose.NavHost
 import androidx.navigation.compose.composable
@@ -27,30 +30,15 @@ class MainActivity : ComponentActivity() {
             MaterialTheme {
 
                 val navController = rememberNavController()
-
-                val tarefas = remember {
-                    mutableStateListOf<Tarefa>()
-                }
-
+                val tarefas = remember { mutableStateListOf<Tarefa>() }
+                val tarefasAtualizando = remember { mutableStateListOf<Int>() }
                 val scope = rememberCoroutineScope()
 
-                LaunchedEffect(Unit) {
-                    try {
-                        val lista = ApiConfig.api.listarTarefas()
-
-                        tarefas.clear()
-                        tarefas.addAll(lista)
-
-                    } catch (erro: Exception) {
-
-                        Toast.makeText(
-                            this@MainActivity,
-                            "Erro ao carregar tarefas. Verifique o servidor.",
-                            Toast.LENGTH_LONG
-                        ).show()
-
-                    }
-                }
+                var carregando by remember { mutableStateOf(false) }
+                var salvando by remember { mutableStateOf(false) }
+                var nomePerfil by remember { mutableStateOf("Usuário") }
+                var emailPerfil by remember { mutableStateOf("") }
+                var idUsuario by remember { mutableStateOf<Int?>(null) }
 
                 Surface(
                     modifier = Modifier.fillMaxSize(),
@@ -62,19 +50,63 @@ class MainActivity : ComponentActivity() {
                         startDestination = "login"
                     ) {
 
-                        // TELA DE LOGIN
                         composable("login") {
                             TelaLogin(
-                                onEntrar = {
-                                    navController.navigate("tarefas")
+                                onCadastrar = {
+                                    navController.navigate("cadastroUsuario")
+                                },
+                                onEntrar = { usuario ->
+
+                                    val usuarioId = usuario.idUsuario ?: 0
+
+                                    idUsuario = usuarioId
+                                    nomePerfil = usuario.nome ?: "Usuário"
+                                    emailPerfil = usuario.email ?: ""
+
+                                    carregando = true
+
+                                    scope.launch {
+                                        try {
+                                            val lista = ApiConfig.api.listarTarefas(
+                                                idUsuario = usuarioId
+                                            )
+
+                                            tarefas.clear()
+                                            tarefas.addAll(lista)
+
+                                        } catch (erro: Exception) {
+                                            Toast.makeText(
+                                                this@MainActivity,
+                                                "Não foi possível carregar as tarefas.",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        } finally {
+                                            carregando = false
+
+                                            navController.navigate("tarefas") {
+                                                popUpTo("login") {
+                                                    inclusive = true
+                                                }
+                                            }
+                                        }
+                                    }
                                 }
                             )
                         }
 
-                        // TELA DE TAREFAS
+                        composable("cadastroUsuario") {
+                            TelaCadastroUsuario(
+                                onVoltar = {
+                                    navController.popBackStack()
+                                }
+                            )
+                        }
+
                         composable("tarefas") {
                             TelaTarefas(
                                 tarefas = tarefas,
+                                carregando = carregando,
+                                tarefasAtualizando = tarefasAtualizando,
 
                                 onVoltar = {
                                     navController.popBackStack()
@@ -88,77 +120,290 @@ class MainActivity : ComponentActivity() {
 
                                     val tarefa = tarefas.getOrNull(indice)
 
-                                    if (tarefa != null) {
+                                    if (tarefa != null &&
+                                        tarefa.id !in tarefasAtualizando
+                                    ) {
+                                        tarefasAtualizando.add(tarefa.id)
 
                                         scope.launch {
                                             try {
-
-                                                ApiConfig.api.atualizarTarefa(
-                                                    AtualizacaoTarefa(
-                                                        idTarefa = tarefa.id,
-                                                        concluida = concluida
+                                                val resposta =
+                                                    ApiConfig.api.atualizarTarefa(
+                                                        AtualizacaoTarefa(
+                                                            idTarefa = tarefa.id,
+                                                            concluida = concluida,
+                                                            idUsuario = idUsuario ?: 0
+                                                        )
                                                     )
-                                                )
 
+                                                verificarResposta(resposta)
 
                                                 tarefas[indice] = tarefa.copy(
                                                     concluida = concluida
                                                 )
 
                                             } catch (erro: Exception) {
+                                                Toast.makeText(
+                                                    this@MainActivity,
+                                                    "Não foi possível atualizar a tarefa.",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            } finally {
+                                                tarefasAtualizando.remove(tarefa.id)
+                                            }
+                                        }
+                                    }
+                                },
+
+                                onAbrirDetalhes = { tarefa ->
+                                    navController.navigate("detalhes/${tarefa.id}")
+                                },
+
+                                onAbrirPerfil = {
+                                    navController.navigate("perfil")
+                                }
+                            )
+                        }
+
+                        composable("detalhes/{id}") { entrada ->
+
+                            val id = entrada.arguments
+                                ?.getString("id")
+                                ?.toIntOrNull()
+
+                            val tarefa = tarefas.find { it.id == id }
+
+                            if (tarefa != null) {
+
+                                TelaDetalhesTarefa(
+                                    tarefa = tarefa,
+                                    processando = tarefa.id in tarefasAtualizando,
+
+                                    onSalvar = { nome, responsavel ->
+
+                                        if (tarefa.id !in tarefasAtualizando) {
+                                            tarefasAtualizando.add(tarefa.id)
+
+                                            scope.launch {
+                                                try {
+                                                    val resposta =
+                                                        ApiConfig.api.atualizarTarefa(
+                                                            AtualizacaoTarefa(
+                                                                idTarefa = tarefa.id,
+                                                                nome = nome,
+                                                                responsavel = responsavel,
+                                                                idUsuario = idUsuario ?: 0
+                                                            )
+                                                        )
+
+                                                    verificarResposta(resposta)
+
+                                                    val indice = tarefas.indexOfFirst {
+                                                        it.id == tarefa.id
+                                                    }
+
+                                                    if (indice != -1) {
+                                                        tarefas[indice] = tarefa.copy(
+                                                            nome = nome,
+                                                            responsavel = responsavel
+                                                        )
+                                                    }
+
+                                                    navController.popBackStack()
+
+                                                    Toast.makeText(
+                                                        this@MainActivity,
+                                                        "Tarefa atualizada!",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+
+                                                } catch (erro: Exception) {
+                                                    Toast.makeText(
+                                                        this@MainActivity,
+                                                        "Não foi possível editar a tarefa.",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                } finally {
+                                                    tarefasAtualizando.remove(tarefa.id)
+                                                }
+                                            }
+                                        }
+                                    },
+
+                                    onExcluir = {
+
+                                        if (tarefa.id !in tarefasAtualizando) {
+                                            tarefasAtualizando.add(tarefa.id)
+
+                                            scope.launch {
+                                                try {
+                                                    val resposta =
+                                                        ApiConfig.api.excluirTarefa(
+                                                            tarefa.id,
+                                                            idUsuario ?: 0
+                                                        )
+
+                                                    verificarResposta(resposta)
+
+                                                    tarefas.removeAll {
+                                                        it.id == tarefa.id
+                                                    }
+
+                                                    navController.popBackStack()
+
+                                                    Toast.makeText(
+                                                        this@MainActivity,
+                                                        "Tarefa excluída!",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+
+                                                } catch (erro: Exception) {
+                                                    Toast.makeText(
+                                                        this@MainActivity,
+                                                        "Não foi possível excluir a tarefa.",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                } finally {
+                                                    tarefasAtualizando.remove(tarefa.id)
+                                                }
+                                            }
+                                        }
+                                    },
+
+                                    onAlterarConclusao = { concluida ->
+
+                                        if (tarefa.id !in tarefasAtualizando) {
+                                            tarefasAtualizando.add(tarefa.id)
+
+                                            scope.launch {
+                                                try {
+                                                    val resposta =
+                                                        ApiConfig.api.atualizarTarefa(
+                                                            AtualizacaoTarefa(
+                                                                idTarefa = tarefa.id,
+                                                                concluida = concluida,
+                                                                idUsuario = idUsuario ?: 0
+                                                            )
+                                                        )
+
+                                                    verificarResposta(resposta)
+
+                                                    val indice = tarefas.indexOfFirst {
+                                                        it.id == tarefa.id
+                                                    }
+
+                                                    if (indice != -1) {
+                                                        tarefas[indice] = tarefa.copy(
+                                                            concluida = concluida
+                                                        )
+                                                    }
+
+                                                } catch (erro: Exception) {
+                                                    Toast.makeText(
+                                                        this@MainActivity,
+                                                        "Não foi possível alterar o status.",
+                                                        Toast.LENGTH_SHORT
+                                                    ).show()
+                                                } finally {
+                                                    tarefasAtualizando.remove(tarefa.id)
+                                                }
+                                            }
+                                        }
+                                    },
+
+                                    onVoltar = {
+                                        navController.popBackStack()
+                                    }
+                                )
+
+                            } else {
+                                LaunchedEffect(id) {
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        "Tarefa não encontrada.",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
+
+                                    navController.popBackStack()
+                                }
+                            }
+                        }
+
+                        composable("cadastro") {
+
+                            TelaCadastroTarefa(
+                                salvando = salvando,
+
+                                onSalvar = { nome, responsavel ->
+
+                                    if (!salvando) {
+                                        salvando = true
+
+                                        scope.launch {
+                                            try {
+                                                val resposta =
+                                                    ApiConfig.api.cadastrarTarefa(
+                                                        NovaTarefa(
+                                                            nome = nome,
+                                                            responsavel = responsavel,
+                                                            idUsuario = idUsuario ?: 0
+                                                        )
+                                                    )
+
+                                                verificarResposta(resposta)
+
+                                                val lista =
+                                                    ApiConfig.api.listarTarefas(
+                                                        idUsuario = idUsuario ?: 0
+                                                    )
+
+                                                tarefas.clear()
+                                                tarefas.addAll(lista)
+
+                                                navController.popBackStack()
 
                                                 Toast.makeText(
                                                     this@MainActivity,
-                                                    "Erro ao atualizar tarefa.",
+                                                    "Tarefa cadastrada!",
                                                     Toast.LENGTH_SHORT
                                                 ).show()
 
+                                            } catch (erro: Exception) {
+                                                Toast.makeText(
+                                                    this@MainActivity,
+                                                    "Não foi possível cadastrar a tarefa.",
+                                                    Toast.LENGTH_SHORT
+                                                ).show()
+                                            } finally {
+                                                salvando = false
                                             }
                                         }
+                                    }
+                                },
+
+                                onVoltar = {
+                                    if (!salvando) {
+                                        navController.popBackStack()
                                     }
                                 }
                             )
                         }
 
-                        // TELA DE CADASTRO
-                        composable("cadastro") {
-                            TelaCadastroTarefa(
+                        composable("perfil") {
 
-                                onSalvar = { nome, responsavel ->
+                            TelaPerfil(
+                                nomeUsuario = nomePerfil,
+                                emailUsuario = emailPerfil,
 
-                                    scope.launch {
-                                        try {
+                                onSalvar = { nome, email ->
+                                    nomePerfil = nome
+                                    emailPerfil = email
 
-                                            ApiConfig.api.cadastrarTarefa(
-                                                NovaTarefa(
-                                                    nome = nome,
-                                                    responsavel = responsavel
-                                                )
-                                            )
-
-                                            val lista = ApiConfig.api.listarTarefas()
-
-                                            tarefas.clear()
-                                            tarefas.addAll(lista)
-
-                                            navController.popBackStack()
-
-                                            Toast.makeText(
-                                                this@MainActivity,
-                                                "Tarefa cadastrada!",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-
-                                        } catch (erro: Exception) {
-
-                                            Toast.makeText(
-                                                this@MainActivity,
-                                                "Erro ao cadastrar tarefa.",
-                                                Toast.LENGTH_SHORT
-                                            ).show()
-
-                                        }
-                                    }
+                                    Toast.makeText(
+                                        this@MainActivity,
+                                        "Dados atualizados nesta sessão!",
+                                        Toast.LENGTH_SHORT
+                                    ).show()
                                 },
 
                                 onVoltar = {
@@ -170,5 +415,11 @@ class MainActivity : ComponentActivity() {
                 }
             }
         }
+    }
+}
+
+private fun verificarResposta(resposta: RespostaApi) {
+    if (!resposta.erro.isNullOrBlank()) {
+        throw IllegalStateException(resposta.erro)
     }
 }

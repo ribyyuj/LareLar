@@ -14,12 +14,14 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -27,14 +29,19 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import kotlinx.coroutines.launch
 
 @Composable
 fun TelaLogin(
-    onEntrar: () -> Unit
+    onCadastrar: () -> Unit,
+    onEntrar: (RespostaUsuario) -> Unit
 ) {
-
     var email by remember { mutableStateOf("") }
     var senha by remember { mutableStateOf("") }
+    var mensagem by remember { mutableStateOf("") }
+    var carregando by remember { mutableStateOf(false) }
+
+    val scope = rememberCoroutineScope()
 
     Column(
         modifier = Modifier
@@ -103,25 +110,92 @@ fun TelaLogin(
                     onValueChange = { senha = it },
                     label = { Text("Senha") },
                     placeholder = { Text("Digite sua senha") },
-                    visualTransformation =
-                        PasswordVisualTransformation(),
+                    visualTransformation = PasswordVisualTransformation(),
                     modifier = Modifier.fillMaxWidth(),
                     singleLine = true,
                     shape = RoundedCornerShape(12.dp)
                 )
 
+                if (mensagem.isNotEmpty()) {
+                    Text(
+                        text = mensagem,
+                        color = Marrom,
+                        fontSize = 14.sp
+                    )
+                }
+
                 Button(
-                    onClick = onEntrar,
+                    onClick = {
+                        if (email.isBlank() || senha.isBlank()) {
+                            mensagem = "Preencha o e-mail e a senha."
+                        } else {
+                            scope.launch {
+                                carregando = true
+                                mensagem = ""
+
+                                try {
+                                    val resposta = ApiConfig.api.autenticarUsuario(
+                                        DadosUsuario(
+                                            acao = "login",
+                                            email = email.trim(),
+                                            senha = senha
+                                        )
+                                    )
+
+                                    if (!resposta.erro.isNullOrBlank()) {
+                                        mensagem = resposta.erro
+                                    } else if (
+                                        resposta.mensagem != null &&
+                                        resposta.idUsuario != null
+                                    ) {
+                                        onEntrar(resposta)
+                                    } else {
+                                        mensagem = "Não foi possível realizar o login."
+                                    }
+
+                                } catch (e: Exception) {
+                                    mensagem = "Erro ao conectar com o servidor."
+                                } finally {
+                                    carregando = false
+                                }
+                            }
+                        }
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .height(52.dp),
+                    enabled = !carregando,
                     colors = ButtonDefaults.buttonColors(
                         containerColor = Verde
                     ),
                     shape = RoundedCornerShape(12.dp)
                 ) {
+                    if (carregando) {
+                        CircularProgressIndicator(
+                            color = Branco,
+                            modifier = Modifier.height(24.dp)
+                        )
+                    } else {
+                        Text(
+                            text = "Entrar",
+                            fontSize = 16.sp
+                        )
+                    }
+                }
+
+                Button(
+                    onClick = onCadastrar,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .height(52.dp),
+                    enabled = !carregando,
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = Marrom
+                    ),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
                     Text(
-                        text = "Entrar",
+                        text = "Criar conta",
                         fontSize = 16.sp
                     )
                 }
