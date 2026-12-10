@@ -38,6 +38,12 @@ interface ApiService {
     suspend fun autenticarUsuario(
         @Body usuario: DadosUsuario
     ): RespostaUsuario
+
+    @Headers("Content-Type: application/json")
+    @PUT("usuarios.php")
+    suspend fun atualizarPerfil(
+        @Body usuario: AtualizacaoUsuario
+    ): RespostaUsuario
 }
 
 data class NovaTarefa(
@@ -69,6 +75,14 @@ data class DadosUsuario(
     val nome: String? = null,
     val email: String,
     val senha: String
+)
+
+data class AtualizacaoUsuario(
+    val acao: String = "atualizar",
+    @SerializedName("id_usuario")
+    val idUsuario: Int,
+    val nome: String,
+    val email: String
 )
 
 data class RespostaUsuario(

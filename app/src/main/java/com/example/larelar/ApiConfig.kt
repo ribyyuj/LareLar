@@ -7,7 +7,7 @@ import retrofit2.converter.gson.GsonConverterFactory
 object ApiConfig {
 
     private const val BASE_URL =
-        "http://10.0.2.2/larelar/api/"
+        "http://192.168.15.18/larelar/api/"
 
     val api: ApiService by lazy {
         Retrofit.Builder()

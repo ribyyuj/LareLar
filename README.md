@@ -1,8 +1,14 @@
 # 🏡 LareLar — Aplicativo de Gerenciamento de Tarefas
 
-O **LareLar** é um aplicativo Android desenvolvido como projeto final do curso técnico em Informática. Seu objetivo é facilitar a organização das tarefas domésticas, permitindo cadastrar, visualizar, atualizar e excluir tarefas.
+O **LareLar** é um aplicativo Android desenvolvido como projeto final do curso técnico em Informática. Seu objetivo é facilitar a organização das tarefas domésticas, permitindo cadastrar, visualizar, atualizar, concluir e excluir tarefas.
 
-O aplicativo também possui funcionalidades de cadastro e autenticação de usuários.
+O aplicativo também possui funcionalidades de cadastro, autenticação de usuários e gerenciamento de perfil.
+
+## 👩‍💻 Integrantes do projeto
+
+- Julia Conceição da Cruz
+- Matheus Ferreira
+- Marcela Vargas
 
 ## 📌 Funcionalidades
 
@@ -11,9 +17,13 @@ O aplicativo também possui funcionalidades de cadastro e autenticação de usu�
 - Cadastro de tarefas.
 - Listagem de tarefas.
 - Identificação do responsável por cada tarefa.
+- Visualização dos detalhes das tarefas.
 - Atualização das informações das tarefas.
 - Exclusão de tarefas.
 - Marcação de tarefas como concluídas ou pendentes.
+- Visualização e atualização do perfil do usuário.
+- Alteração do nome e do e-mail.
+- Separação das tarefas de acordo com o usuário conectado.
 
 ## 🛠️ Tecnologias utilizadas
 
@@ -23,6 +33,7 @@ O aplicativo também possui funcionalidades de cadastro e autenticação de usu�
 - Jetpack Compose
 - Retrofit
 - Gson
+- Navigation Compose
 
 ### Back-end e banco de dados
 - PHP
@@ -45,6 +56,8 @@ LareLar/
 │           │   ├── TelaInicial.kt
 │           │   ├── TelaCadastroTarefa.kt
 │           │   ├── TelaCadastroUsuario.kt
+│           │   ├── TelaDetalhesTarefa.kt
+│           │   ├── TelaPerfil.kt
 │           │   ├── DadosTarefas.kt
 │           │   ├── ApiService.kt
 │           │   └── ApiConfig.kt
@@ -80,7 +93,7 @@ Para executar o projeto, é necessário ter:
 4. Crie um banco de dados chamado `larelar`.
 5. Crie as tabelas necessárias para armazenar os usuários e as tarefas.
 
-A tabela `usuarios` utiliza os campos:
+### Tabela `usuarios`
 
 | Campo | Finalidade |
 |---|---|
@@ -89,7 +102,7 @@ A tabela `usuarios` utiliza os campos:
 | email | E-mail de acesso |
 | senha | Senha armazenada com hash |
 
-A tabela `tarefas` utiliza os campos:
+### Tabela `tarefas`
 
 | Campo | Finalidade |
 |---|---|
@@ -130,20 +143,20 @@ android:usesCleartextTraffic="true"
 
 ## 🔗 Endpoints da API
 
-O sistema utiliza dois arquivos PHP principais:
+O sistema utiliza dois arquivos PHP principais.
 
 ### Usuários — `usuarios.php`
 
-Recebe requisições para:
+| Método HTTP | Operação |
+|---|---|
+| POST | Cadastro e login de usuários |
+| PUT | Atualização do perfil do usuário |
 
-- Cadastro de usuários.
-- Login de usuários.
+No método POST, as ações são identificadas pelo campo `acao`, utilizando os valores `cadastrar` e `login`.
 
-As ações são identificadas pelo campo `acao`, com os valores `cadastrar` e `login`.
+No método PUT, a ação `atualizar` permite modificar o nome e o e-mail do usuário.
 
 ### Tarefas — `tarefas.php`
-
-Realiza operações relacionadas às tarefas:
 
 | Método HTTP | Operação |
 |---|---|
@@ -182,13 +195,20 @@ A comunicação entre o aplicativo e a API utiliza dados no formato JSON.
 - Clique em **Run** no Android Studio.
 - Aguarde a instalação e inicialização do aplicativo.
 
-## 🧪 Testes
+## 🧪 Testes realizados
 
-Durante o desenvolvimento, foram realizados testes relacionados à comunicação com a API e ao banco de dados.
+Durante o desenvolvimento, foram realizados testes das funcionalidades do aplicativo e da comunicação com a API e o banco de dados.
 
-Foram verificadas operações de consulta, cadastro, atualização e exclusão de tarefas, além das respostas dos endpoints de usuários.
+Foram testadas as seguintes operações:
 
-Os testes de interface e autenticação devem ser conferidos no ambiente de execução para validar o funcionamento completo do aplicativo.
+- Cadastro e login de usuários.
+- Cadastro e consulta de tarefas.
+- Atualização das informações das tarefas.
+- Marcação de tarefas como concluídas ou pendentes.
+- Exclusão de tarefas.
+- Atualização do nome e do e-mail no perfil.
+- Login utilizando o novo e-mail cadastrado.
+- Persistência dos dados no banco de dados MySQL.
 
 ## 🔐 Segurança
 
@@ -196,11 +216,17 @@ As senhas dos usuários são armazenadas utilizando a função `password_hash()`
 
 O projeto utiliza um servidor local para desenvolvimento e testes. Para uma implantação real, seriam necessárias configurações adicionais de segurança.
 
-## 👩‍💻 Desenvolvimento
+## 📚 Desenvolvimento
 
 Projeto desenvolvido como atividade acadêmica do curso técnico em Informática.
 
-**Repositório GitHub:**  
+**Integrantes:**
+- Julia Conceição da Cruz
+- Matheus Ferreira
+- Marcela Vargas
+
+**Repositório GitHub:**
+
 https://github.com/ribyyuj/LareLar
 
 ---

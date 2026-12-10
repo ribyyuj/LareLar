@@ -109,7 +109,18 @@ class MainActivity : ComponentActivity() {
                                 tarefasAtualizando = tarefasAtualizando,
 
                                 onVoltar = {
-                                    navController.popBackStack()
+                                    idUsuario = null
+                                    nomePerfil = "Usuário"
+                                    emailPerfil = ""
+                                    tarefas.clear()
+                                    tarefasAtualizando.clear()
+
+                                    navController.navigate("login") {
+                                        popUpTo("tarefas") {
+                                            inclusive = true
+                                        }
+                                        launchSingleTop = true
+                                    }
                                 },
 
                                 onCadastrar = {
@@ -249,7 +260,12 @@ class MainActivity : ComponentActivity() {
                                                         it.id == tarefa.id
                                                     }
 
-                                                    navController.popBackStack()
+                                                    navController.navigate("tarefas") {
+                                                        popUpTo("tarefas") {
+                                                            inclusive = false
+                                                        }
+                                                        launchSingleTop = true
+                                                    }
 
                                                     Toast.makeText(
                                                         this@MainActivity,
@@ -260,8 +276,8 @@ class MainActivity : ComponentActivity() {
                                                 } catch (erro: Exception) {
                                                     Toast.makeText(
                                                         this@MainActivity,
-                                                        "Não foi possível excluir a tarefa.",
-                                                        Toast.LENGTH_SHORT
+                                                        "Erro: ${erro.message}",
+                                                        Toast.LENGTH_LONG
                                                     ).show()
                                                 } finally {
                                                     tarefasAtualizando.remove(tarefa.id)
@@ -395,16 +411,42 @@ class MainActivity : ComponentActivity() {
                                 nomeUsuario = nomePerfil,
                                 emailUsuario = emailPerfil,
 
-                                onSalvar = { nome, email ->
-                                    nomePerfil = nome
-                                    emailPerfil = email
 
-                                    Toast.makeText(
-                                        this@MainActivity,
-                                        "Dados atualizados nesta sessão!",
-                                        Toast.LENGTH_SHORT
-                                    ).show()
+                                onSalvar = { nome, email ->
+
+                                    scope.launch {
+                                        try {
+                                            val resposta = ApiConfig.api.atualizarPerfil(
+                                                AtualizacaoUsuario(
+                                                    idUsuario = idUsuario ?: 0,
+                                                    nome = nome,
+                                                    email = email
+                                                )
+                                            )
+
+                                            if (!resposta.erro.isNullOrBlank()) {
+                                                throw IllegalStateException(resposta.erro)
+                                            }
+
+                                            nomePerfil = resposta.nome ?: nome
+                                            emailPerfil = resposta.email ?: email
+
+                                            Toast.makeText(
+                                                this@MainActivity,
+                                                "Perfil atualizado com sucesso!",
+                                                Toast.LENGTH_SHORT
+                                            ).show()
+
+                                        } catch (erro: Exception) {
+                                            Toast.makeText(
+                                                this@MainActivity,
+                                                erro.message ?: "Não foi possível atualizar o perfil.",
+                                                Toast.LENGTH_LONG
+                                            ).show()
+                                        }
+                                    }
                                 },
+
 
                                 onVoltar = {
                                     navController.popBackStack()
